@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickShare Web</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; background: #f0f2f5; padding: 20px; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; margin: 0 auto; }
+        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; margin-top: 10px; width: 100%; }
+        input { width: 90%; padding: 10px; margin-top: 10px; border: 1px solid #ddd; border-radius: 8px; }
+        #status { margin-top: 20px; font-weight: bold; color: #28a745; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Quick Share Web</h2>
+        <p>ID Kamu: <span id="my-id" style="color:blue">Memuat...</span></p>
+        <hr>
+        <input type="text" id="peer-id" placeholder="Masukkan ID teman">
+        <button onclick="connectToPeer()">Hubungkan & Kirim File</button>
+        <div id="file-section" style="display:none">
+            <input type="file" id="file-input">
+            <button onclick="sendFile()" style="background:#28a745">Kirim!</button>
+        </div>
+        <p id="status"></p>
+    </div>
+
+    <script>
+        const peer = new Peer();
+        let conn;
+
+        peer.on('open', id => { document.getElementById('my-id').innerText = id; });
+
+        // Saat menerima koneksi
+        peer.on('connection', c => {
+            conn = c;
+            setupReceiver();
+        });
+
+        function connectToPeer() {
+            const peerId = document.getElementById('peer-id').value;
+            conn = peer.connect(peerId);
+            conn.on('open', () => {
+                document.getElementById('status').innerText = "Terhubung!";
+                document.getElementById('file-section').style.display = "block";
+            });
+        }
+
+        function sendFile() {
+            const file = document.getElementById('file-input').files[0];
+            if (file && conn) {
+                conn.send({ file: file, name: file.name, type: file.type });
+                document.getElementById('status').innerText = "Mengirim " + file.name;
+            }
+        }
+
+        function setupReceiver() {
+            conn.on('data', data => {
+                const blob = new Blob([data.file], { type: data.type });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = data.name;
+                a.click();
+                document.getElementById('status').innerText = "File Diterima: " + data.name;
+            });
+        }
+        
+        // Daftarkan Service Worker agar bisa jadi PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>
